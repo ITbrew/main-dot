@@ -1,6 +1,7 @@
 """Text-message transcript with independently sized, directional bubbles."""
 import tkinter as tk
 import math
+from message_time import timestamp_label
 from tkinter import font as tkfont
 
 
@@ -23,6 +24,7 @@ class BubbleView(tk.Canvas):
         self.messages = []
         self.font = tkfont.Font(family='Segoe UI',size=-13)
         self.small = tkfont.Font(family='Segoe UI',size=-11,weight='bold')
+        self.time_font = tkfont.Font(family='Segoe UI',size=-10)
         self.layout_pending = None
         self.content_height = 1
         self.on_layout = None
@@ -31,8 +33,8 @@ class BubbleView(tk.Canvas):
         self.bind('<Button-3>', self.copy_message)
         self.item_messages = {}
 
-    def append_message(self, who, text, pending=False):
-        record = {'who':who,'text':text,'pending':pending}
+    def append_message(self, who, text, pending=False, timestamp=None):
+        record = {'who':who,'text':text,'pending':pending,'timestamp':timestamp}
         self.messages.append(record)
         self.schedule_layout()
         return record
@@ -69,7 +71,15 @@ class BubbleView(tk.Canvas):
             self.tag_lower(bubble_id,text_id)
             self.item_messages[text_id]=message
             self.item_messages[bubble_id]=message
-            y=bottom+9
+            stamp=timestamp_label(message.get('timestamp'))
+            if stamp:
+                stamp_id=self.create_text(x+bubble_width-10 if own else x+10,bottom+4,
+                    text=stamp,font=self.time_font,anchor='ne' if own else 'nw',
+                    fill='#999999',tags='timestamp')
+                self.item_messages[stamp_id]=message
+                y=bottom+23
+            else:
+                y=bottom+9
         self.content_height=max(y,self.winfo_height())
         self.configure(scrollregion=(0,0,width,self.content_height))
         self.yview_moveto(old_top/max(1,self.content_height))

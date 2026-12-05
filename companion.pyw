@@ -1,5 +1,6 @@
 """Persistent local composer for one existing Codex chat. No credentials are read."""
 import json
+from datetime import datetime
 import os
 from pathlib import Path
 import queue
@@ -733,15 +734,17 @@ class Companion:
             return 'break'
         return None
 
-    def append(self, who, text):
+    def append(self, who, text, timestamp=None):
         self.last_reply = text
         text = re.sub(r'\*\*(.*?)\*\*', r'\1', text)
-        self.history.append_message('Dot' if who == 'Codex' else who,text)
+        record=self.history.append_message('Dot' if who == 'Codex' else who,text,timestamp=timestamp)
         if self.follow_bottom:
             self.history.see('end')
             self.root.after_idle(self.scroll_latest)
         else:
             self.latest_button.pack(side='right', padx=2)
+
+        return record
 
     def load_history(self):
         try:
@@ -756,11 +759,11 @@ class Companion:
                     self.observe_activity(row)
                     message = conversation_message(row)
                     if message:
-                        messages.append(message)
+                        messages.append((*message,row.get('timestamp')))
                 except (ValueError, UnicodeError):
                     pass
-            for who, text in messages[-100:]:
-                self.append(who, text)
+            for who, text, timestamp in messages[-100:]:
+                self.append(who, text, timestamp)
         except OSError as exc:
             self.status.set(f'Cannot read chat: {exc}')
 
@@ -790,7 +793,8 @@ class Companion:
         self.sending = True
         self.jump_latest()
         pending = {'text': text, 'draft': draft_text, 'attachments': attached,
-                   'time': time.monotonic(), 'received': False}
+                   'time': time.monotonic(), 'received': False,
+                   'timestamp':datetime.now().astimezone().isoformat()}
         self.pending.append(pending)
         self.status.set('Sending to this chat…')
         def work():
@@ -812,7 +816,7 @@ class Companion:
                     display = detail['draft'] or ('[Image attached]' if detail['attachments'] else text)
                     if detail['draft'] and detail['attachments']:
                         display += '\n[Image attached]'
-                    self.append('You',display)
+                    detail['record']=self.append('You',display,detail.get('timestamp'))
                     detail['shown'] = True
                 if self.entry.get('1.0', 'end-1c').strip() == detail['draft']:
                     self.entry.delete('1.0', 'end')
@@ -852,12 +856,15 @@ class Companion:
                             already_shown = pending.get('shown',False)
                             pending['shown'] = True
                             pending['received'] = True
+                            if row.get('timestamp') and pending.get('record'):
+                                pending['record']['timestamp']=row['timestamp']
+                                self.history.schedule_layout()
                             break
                     self.waiting = any(not p['received'] for p in self.pending)
                     self.status.set('Received · working…')
                 message = conversation_message(row)
                 if message and not already_shown:
-                    self.append(*message)
+                    self.append(*message,timestamp=row.get('timestamp'))
                 if row.get('type') == 'event_msg':
                     if payload.get('type') == 'task_started':
                         if not self.waiting:

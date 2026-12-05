@@ -7,7 +7,7 @@ A small, persistent Windows chat window beside your desktop pet. Talk to an exis
 ## What it does
 
 - Keeps one existing chat available in a compact, always-on-top window.
-- Displays left/right text-message bubbles with a Dot sender label and automatic scrolling.
+- Displays left/right text-message bubbles with a Dot sender label, local-time timestamps, and automatic scrolling. Older messages include their date; entries without a recorded timestamp are left unlabeled.
 - Saves your draft and attached images between launches.
 - Sends with Enter; Shift+Enter adds a line.
 - Accepts pasted screenshots, image files, and screenshot-tool paths, with small attachment previews.
