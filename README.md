@@ -1,6 +1,13 @@
 # Main Dot
 
-A small, persistent Windows chat window beside your desktop pet. Talk to an existing Codex chat without keeping its main window visible.
+Keep talking to Dot without keeping the Codex window on screen or starting a new chat every time.
+
+Main Dot gives your desktop pet a small, persistent conversation window:
+
+- **Keep the Codex window out of the way.** Read replies and send messages beside Dot while the main Codex window is hidden or minimized.
+- **Continue the same conversation.** Reopen Dot’s chat and pick up where you left off, with the same chat history and context. You do not need a new session just to interact with Dot again.
+
+Codex still needs to run in the background. Main Dot connects to your existing chat; it does not replace the Codex app or keep a conversation running after Codex exits.
 
 **Experimental community project.** Main Dot is free and open source under the MIT license. It is not an OpenAI product and is not affiliated with OpenAI. It does not provide free model access: a compatible Codex installation and your own account/access are still required.
 
