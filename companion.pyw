@@ -28,10 +28,13 @@ CONFIG = load_config()
 
 
 def queue_message(text):
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = subprocess.SW_HIDE
     result = subprocess.run(
         [CONFIG['codex'], 'queue', '--thread', CONFIG['thread'], '--message', text],
         capture_output=True, text=True, encoding='utf-8', errors='replace',
-        creationflags=subprocess.CREATE_NO_WINDOW, timeout=25)
+        creationflags=subprocess.CREATE_NO_WINDOW, startupinfo=startup, timeout=25)
     if result.returncode:
         raise RuntimeError((result.stderr or result.stdout).strip())
     return result.stdout.strip()
