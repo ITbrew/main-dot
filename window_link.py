@@ -181,14 +181,19 @@ def dialogue_position(preferred, size, area, occupied):
     left,top,right,bottom = occupied
     if x+width+10 <= left or x >= right+10 or y+height+10 <= top or y >= bottom+10:
         return x,y
+    # Evaluate every clear lane before choosing. A fixed left/right priority
+    # could send the chat across the pet when a small vertical move sufficed.
+    candidates = []
     if left-width-12 >= area[0]:
-        return left-width-12,y
+        candidates.append((left-width-12,y))
     if right+width+12 <= area[2]:
-        return right+12,y
+        candidates.append((right+12,y))
     if bottom+height+12 <= area[3]:
-        return x,bottom+12
+        candidates.append((x,bottom+12))
     if top-height-12 >= area[1]:
-        return x,top-height-12
+        candidates.append((x,top-height-12))
+    if candidates:
+        return min(candidates,key=lambda p: (p[0]-x)**2+(p[1]-y)**2)
     return x,y  # No non-overlapping rectangle fits on this monitor.
 
 
@@ -199,14 +204,14 @@ def drag_pointer():
     return (point.x,point.y),bool(u.GetAsyncKeyState(1)&0x8000)
 
 
-def pointer_work_area(point):
+def pointer_work_area(point, full_display=False):
     u.MonitorFromPoint.argtypes=[wt.POINT,wt.DWORD]
     u.MonitorFromPoint.restype=wt.HANDLE
     handle=u.MonitorFromPoint(wt.POINT(*point),2)
     info=MonitorInfo()
     info.cbSize=ctypes.sizeof(info)
     if u.GetMonitorInfoW(handle,ctypes.byref(info)):
-        r=info.rcWork
+        r=info.rcMonitor if full_display else info.rcWork
         return (r.left,r.top,r.right,r.bottom)
 
 

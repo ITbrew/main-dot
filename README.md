@@ -15,7 +15,7 @@ A compact desktop chat that keeps your main Codex conversation within reach, wit
 - Accepts pasted screenshots, image files, and screenshot-tool paths, with small attachment previews.
 - Hides the chat with the top-right minus button and reopens it from the message button beside the pet toolbar.
 - Follows the pet's saved position and estimates live movement during a mouse drag.
-- Supports negative monitor coordinates and a per-monitor position offset.
+- Supports negative monitor coordinates, per-monitor side/height preferences, and edge-aware placement with taskbar clearance.
 - Includes an optional, on-demand external messaging bridge to a locally running Garden Claude orchestrator.
 
 Main Dot uses its own windows. It does not insert controls into the native pet toolbar or modify the installed Codex application. No pet artwork is included; the native app supplies its pet.
@@ -56,7 +56,7 @@ If setup fails, fix the executable or log path first. Main Dot does not start a 
 | Image icon or paste | Attach up to four images |
 | Top-right minus | Hide the conversation and preserve its draft |
 | Message button beside pet | Show or hide the conversation |
-| Drag the Dot header | Adjust the chat offset on the current monitor |
+| Drag the Dot header | Choose the side and height on the current monitor; automatic placement keeps the bubble near the face |
 | Right-click the Dot header | Show settings: expand, follow/unlink, toolbar width, close |
 | Bar: 2 icons / Bar: 3 icons | Match the current native toolbar width |
 | Latest | Return to the newest message after scrolling upward |
@@ -67,8 +67,11 @@ Image paths become local copied attachments. Captions remain in the input. A pat
 ## Current limitations
 
 - Toolbar joining is an overlay approximation. Native shadows, width changes, animations, and app updates can create a visible seam. Automatic toolbar-width detection is not implemented. Select two or three icons manually when native controls change.
+- Native toolbar visibility is controlled by Codex independently of the companion message button. Closing the main Codex window can leave the message button visible while native controls disappear.
+- The native Codex window has been reported to reopen during use; the trigger remains unresolved. Hidden queue-process startup does not guarantee the native window stays hidden.
 - Native activity pills move above the pet near the bottom of a display. Collision avoidance can move the chat farther away or to the other side. Main Dot cannot force the native activity stack below the pet.
-- Live following estimates movement from the pointer. It is not a native parent/child attachment and can lag or settle on release. A mouse press inside the estimated pet rectangle can be mistaken for a pet drag if another window covers that spot.
+- Edge placement reserves a 12-pixel margin inside the usable monitor area. The bubble prioritizes a short connection to the face; an extended speech tail appears when there is a clear path.
+- Live following estimates movement from the pointer and recalculates the expected activity direction during dragging. It is not a native parent/child attachment and can lag or settle on release. A mouse press inside the estimated pet rectangle can be mistaken for a pet drag if another window covers that spot.
 - The app does not handle Codex approval prompts or model selection. Use Codex for those.
 - Chat output is plain text, not a full Markdown renderer. Large logs are loaded in memory at startup.
 - Run one instance per local data folder. Multiple instances sharing a folder can overwrite drafts and positions.

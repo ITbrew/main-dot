@@ -111,6 +111,7 @@ class Companion:
         self.dragging = False
         self.follow_bottom = True
         self.tail_side = 'right'
+        self.extended_tail = False
         self.tail_tip_y = None
         self.tools_open = False
         self.position_ready = False
@@ -158,7 +159,8 @@ class Companion:
                 points = [w-value if i%2 == 0 else value for i,value in enumerate(points)]
             left,right = (2,w-24) if self.tail_side=='right' else (24,w-2)
             tip = [right-2,tail-8,w-2,tail+7,right-2,tail+10] if self.tail_side=='right' else [left+2,tail-8,2,tail+7,left+2,tail+10]
-            self.canvas.create_polygon(tip,fill='#181818',outline='#3b3b3b',tags='shell')
+            if not self.extended_tail:
+                self.canvas.create_polygon(tip,fill='#181818',outline='#3b3b3b',tags='shell')
             rounded(self.canvas,left,2,right,h-2,20,fill='#181818',outline='#3b3b3b',tags='shell')
             self.canvas.tag_lower('shell')
             self.canvas.coords(self.panel_id, 12 if self.tail_side == 'right' else 36, 10)
@@ -313,6 +315,8 @@ class Companion:
             pass
         self.refresh_attachments()
         self.load_history()
+        from speech_tail import SpeechTail
+        self.speech_tail=SpeechTail(root)
         self.message_toggle=ChatToggle(root,self.toggle_chat)
         self.message_toggle.bar_width=CONFIG.get("toolbar_width",120)
         root.protocol('WM_DELETE_WINDOW', self.close)
@@ -358,6 +362,7 @@ class Companion:
         self.message_toggle.update_position(self.pet_tracker.read())
 
     def toggle_chat(self):
+        self.speech_tail.hide()
         visible=self.root.state()!='withdrawn'
         if visible:
             self.save_position()
@@ -454,15 +459,22 @@ class Companion:
         if not state['open']:
             self.link_status.set('Pet hidden · holding chat in place')
             return
+        usable=window_link.pointer_work_area((state['x']+56,state['y']+60))
+        if usable:
+            state={**state,'work_area':usable}
         offset=saved_offset(state,self.linked,self.root.winfo_height())
         pos=pet_placement(state,(self.root.winfo_width(),self.root.winfo_height()),offset)
         self.move_to(*pos)
         side='right' if pos[0]+self.root.winfo_width()/2 < state['x']+56 else 'left'
         tip_y=state['y']+60-pos[1]
-        if side != self.tail_side or tip_y != self.tail_tip_y:
+        from speech_tail import tail_points
+        extended=tail_points(pos,(self.root.winfo_width(),self.root.winfo_height()),state) is not None
+        if side != self.tail_side or tip_y != self.tail_tip_y or extended != self.extended_tail:
+            self.extended_tail=extended
             self.tail_side=side
             self.tail_tip_y=tip_y
             self.layout_shell(self.canvas.winfo_width(),self.canvas.winfo_height())
+        self.speech_tail.update(pos,(self.root.winfo_width(),self.root.winfo_height()),state)
         signature=(state['x'],state['y'],pos,self.root.winfo_width(),self.root.winfo_height(),tip_y)
         if persist and signature != self.last_pet_position:
             self.last_pet_position=signature
@@ -538,18 +550,17 @@ class Companion:
         if self.linked and not self.dragging:
             state=self.live_drag.update(state,point,down,press_point=self.press_point.point)
         if self.linked and not self.dragging and self.linked.get('kind')=='pet-position':
-            if self.live_drag.preview and self.pinned_position:
-                if self.drag_chat_offset is None:
-                    origin=self.live_drag.origin
-                    self.drag_chat_offset=(self.pinned_position[0]-origin['x'],
-                                           self.pinned_position[1]-origin['y'])
-                dx,dy=self.drag_chat_offset
-                self.move_to(state['x']+dx,state['y']+dy)
+            if self.live_drag.preview:
+                # Resolve edges continuously, including a crossing onto another
+                # monitor. Never save a temporary edge adjustment as preference.
+                area=window_link.pointer_work_area(point,full_display=True)
+                from live_drag import drag_layout
+                state=drag_layout(state,area,window_link.pointer_work_area(point))
+                self.follow_saved_pet(state,persist=False)
             else:
-                self.drag_chat_offset=None
                 self.follow_saved_pet(state)
             self.message_toggle.chat_center_x=self.pinned_position[0]+self.root.winfo_width()/2
-            self.message_toggle.update_position(state,clamp=self.live_drag.preview is None)
+            self.message_toggle.update_position(state)
             self.root.after(8,self.follow_pet)
             return
         if self.pinned_position is not None:

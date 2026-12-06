@@ -19,16 +19,16 @@ with tempfile.TemporaryDirectory() as tmp:
     g['CONFIG'] = {'rollout': str(rollout),'pet_state_db':str(state_db)}
     pos = g['pet_placement']({'x':917,'y':495,'area':(0,0,3840,1600),
                              'placement':'bottom-start'},(350,300))
-    assert pos == (557,320), pos
-    assert pos[0]+350 == 917-10
-    assert pos[1]+300-65 == 495+60
+    assert pos == (583,315), pos
+    assert pos[0]+350-24 == 917-8
+    assert abs(pos[1]+300-65-(495+60)) <= 8
     assert pos[1]+300 < 495+150  # Clears the activity pills below.
     # Portrait monitor: activity above, dialogue close beside the face and below pills.
     portrait={'x':4302,'y':1001,'area':(3840,-214,4920,1706),'placement':'top-start'}
     portrait_pos=g['pet_placement'](portrait,(350,300))
-    assert portrait_pos == (4555,826),portrait_pos
-    assert portrait_pos[0] == portrait['x']+56+185+12
-    assert portrait_pos[1]+300-65 == portrait['y']+60
+    assert portrait_pos == (3924,995),portrait_pos
+    assert portrait_pos[0]+350-24+8 <= portrait['x']
+    assert portrait_pos[1]+2 >= portrait['y']-12+8
     assert 3840 <= portrait_pos[0] and portrait_pos[0]+350 <= 4920
     old_override={'kind':'pet-position','dx':-402,'dy':-226}
     assert g['saved_offset'](portrait,old_override) is None
@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # Composer grows for attachments, but the tail must stay at the same face height.
     large=g['pet_placement']({'x':917,'y':495,'area':(0,0,3840,1600),
                               'placement':'bottom-start'},(350,328))
-    assert large[1]+328-65 == 555
+    assert abs(large[1]+328-65-555) <= 8
     g['queue_message'] = lambda text: 'queued for test'
     root = m['tk'].Tk()
     app = cls(root)
@@ -225,7 +225,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                   (800,100,1200,700)) == (438,350)
     # Near the left edge, use the right lane instead of overlapping pills.
     assert link.dialogue_position((0,350),(350,240),(0,0,1920,1080),
-                                  (100,100,500,700)) == (512,350)
+                                  (100,100,500,700)) == (0,712)
     app.dragging = True
     before = len(moves)
     app.follow_pet()

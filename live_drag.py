@@ -34,3 +34,12 @@ class LiveDrag:
                 self.origin=self.preview=None
         self.was_down=down
         return self.preview or state
+
+
+def drag_layout(state,display_area,work_area):
+    """Match the native overlay's midpoint rule while its saved state lags."""
+    area=work_area or display_area or state['area']
+    vertical='bottom' if state['y']+121/2<(area[1]+area[3])/2 else 'top'
+    horizontal='start' if state['x']+56<(area[0]+area[2])/2 else 'end'
+    return {**state,'area':display_area or state['area'],'work_area':area,
+            'placement':vertical+'-'+horizontal}

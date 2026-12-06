@@ -43,21 +43,91 @@ class PetPosition:
         except (OSError,sqlite3.Error,ValueError,KeyError,TypeError):
             return None
 
+def chat_shell(position,size,center_x):
+    x,y=position
+    width,height=size
+    # These are the rounded canvas shell bounds, excluding the speech tail.
+    left,right=(2,24) if x+width/2<center_x else (24,2)
+    return (x+left,y+2,x+width-right,y+height-2)
+
+
+def placement_obstacles(state):
+    x,y=state['x'],state['y']
+    cx=x+56
+    area=state['area']
+    # Native activity shifts inward at monitor edges. Reserve its shifted
+    # footprint, not the part of a centered lane left outside the screen.
+    lane_width=min(370,area[2]-area[0])
+    lane_left=max(area[0],min(cx-lane_width/2,area[2]-lane_width))
+    lane=(lane_left,y+150,lane_left+lane_width,area[3]) if str(state.get(
+        'placement','bottom-start')).startswith('bottom') else (
+        lane_left,area[1],lane_left+lane_width,y-12)
+    # Reserve the full toolbar including the message extension on either side.
+    obstacles=[(x,y,x+112,y+121),(cx-100,y+126,cx+100,y+166)]
+    if lane[3]>lane[1]:
+        obstacles.append(lane)
+    return obstacles
+
+
 def placement(state,size,offset=None):
-    from window_link import dialogue_position
+    from window_link import fit_position
     width,height=size
     cx,cy=state['x']+56,state['y']+60
-    # Keep the face-adjacent area usable: the tray occupies only the region
-    # above or below the pet, not a full-height column through its face.
-    if str(state.get('placement','bottom-start')).startswith('bottom'):
-        lane=(cx-185,state['y']+150,cx+185,state['area'][3])
-        preferred_y=cy-height+65
-    else:
-        lane=(cx-185,state['area'][1],cx+185,state['y']-12)
-        preferred_y=cy-height+65
-    # The speech-tail tip is 65 pixels above the dialogue's bottom edge.
-    preferred=(state['x']-width-10,preferred_y) if offset is None else (cx+offset[0],cy+offset[1])
-    return dialogue_position(preferred,size,state['area'],lane)
+    # Display identity stays separate from the usable area, so taskbars do
+    # not invalidate the user's per-monitor preference.
+    bounds=state.get('work_area',state['area'])
+    area=(bounds[0]+12,bounds[1]+12,bounds[2]-12,bounds[3]-12)
+    preferred=(state['x']-width-10,cy-height+65) if offset is None else (
+        cx+offset[0],cy+offset[1])
+    # Keep the saved side and height, but use a short face-adjacent gap.
+    on_left=preferred[0]+width/2<cx
+    preferred=(state['x']-width+16 if on_left else state['x']+96,preferred[1])
+    # Left/right edges: open inward. Top: face beside the top of the chat.
+    # Bottom: composer beside the pet's lower edge. In the middle retain
+    # the user's exact preference. Corners combine horizontal and vertical.
+    edge_margin=24
+    reflected=(2*cx-preferred[0]-width,preferred[1])
+    crowded=preferred[0]<area[0]+edge_margin or preferred[0]+width>area[2]-edge_margin
+    if crowded and area[0]<=reflected[0]<=area[2]-width:
+        preferred=reflected
+    if preferred[1]<area[1]:
+        preferred=(preferred[0],cy-40)
+    elif preferred[1]+height>area[3]:
+        preferred=(preferred[0],state['y']+121-height)
+    preferred=fit_position(*preferred,width,height,area)
+    obstacles=placement_obstacles(state)
+    gap=8
+
+    def clear(pos):
+        l,t,r,b=chat_shell(pos,size,cx)
+        return all(r+gap<=ol or l>=orr+gap or b+gap<=ot or t>=ob+gap
+                   for ol,ot,orr,ob in obstacles)
+
+    if clear(preferred):
+        return preferred
+    # A closest valid rectangle touches the preferred point, a screen edge,
+    # or an obstacle edge. Search those combinations using both tail sides.
+    xs={preferred[0],area[0],area[2]-width}
+    ys={preferred[1],area[1],area[3]-height}
+    for l,t,r,b in obstacles:
+        for inset in (2,24):
+            xs.update((l-width+inset-gap,r-inset+gap))
+        ys.update((t-height+2-gap,b-2+gap))
+    candidates=[(x,y) for x in xs for y in ys
+                if area[0]<=x<=area[2]-width and area[1]<=y<=area[3]-height
+                and clear((x,y))]
+    if not candidates:
+        return preferred  # Only possible when the monitor cannot fit a clear chat.
+    def score(pos):
+        l,t,r,b=chat_shell(pos,size,cx)
+        edge=r if pos[0]+width/2<cx else l
+        mouth_side=state['x']+8 if pos[0]+width/2<cx else state['x']+104
+        tail_y=max(pos[1]+24,min(pos[1]+height-24,cy))
+        distance=(edge-mouth_side)**2+(tail_y-cy)**2
+        # Prefer a short connection to the face, then preserve chosen position.
+        return (distance,(pos[0]-preferred[0])**2+(pos[1]-preferred[1])**2,pos)
+    return min(candidates,key=score)
+
 
 def display_key(state):
     return ','.join(str(n) for n in state['area'])
