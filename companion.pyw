@@ -184,6 +184,7 @@ class Companion:
                         self.linked.setdefault('monitor_offsets',{})[display_key(state)]=[
                             self.pinned_position[0]-state['x']-56,
                             self.pinned_position[1]-state['y']-60]
+                        self.linked.setdefault('monitor_offset_heights',{})[display_key(state)]=self.root.winfo_height()
                         self.save_link()
                     return
                 rect = window_link.rectangle(self.linked['handle'])
@@ -450,7 +451,7 @@ class Companion:
         if not state['open']:
             self.link_status.set('Pet hidden · holding chat in place')
             return
-        offset=saved_offset(state,self.linked)
+        offset=saved_offset(state,self.linked,self.root.winfo_height())
         pos=pet_placement(state,(self.root.winfo_width(),self.root.winfo_height()),offset)
         self.move_to(*pos)
         side='right' if pos[0]+self.root.winfo_width()/2 < state['x']+56 else 'left'

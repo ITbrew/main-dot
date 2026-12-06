@@ -62,8 +62,11 @@ def placement(state,size,offset=None):
 def display_key(state):
     return ','.join(str(n) for n in state['area'])
 
-def saved_offset(state,link):
+def saved_offset(state,link,height=300):
     value=link.get('monitor_offsets',{}).get(display_key(state))
     if isinstance(value,list) and len(value)==2 and all(isinstance(n,(int,float)) for n in value):
-        return tuple(value)
+        reference=link.get('monitor_offset_heights',{}).get(display_key(state),300)
+        if not isinstance(reference,(int,float)) or reference<=0:
+            reference=300
+        return (value[0],value[1]-(height-reference))
     return None
