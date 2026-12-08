@@ -609,7 +609,11 @@ class Companion:
         state=self.pet_tracker.read()
         point,down=window_link.drag_pointer()
         if self.linked and not self.dragging:
-            state=self.live_drag.update(state,point,down,press_point=self.press_point.point)
+            if down and not self.live_drag.was_down:
+                owner_pid = getattr(self.press_point, 'owner_pid', None)
+                self.press_on_native_pet = bool(owner_pid and window_link.pet_process(owner_pid))
+            state=self.live_drag.update(state,point,down,press_point=self.press_point.point,
+                allow_start=getattr(self,'press_on_native_pet',False))
         if self.linked and not self.dragging and self.linked.get('kind')=='pet-position':
             if self.live_drag.preview:
                 # Resolve edges continuously, including a crossing onto another

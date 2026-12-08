@@ -9,7 +9,7 @@ class LiveDrag:
         self.preview=None
         self.released_at=None
 
-    def update(self,state,point,down,now=None,press_point=None):
+    def update(self,state,point,down,now=None,press_point=None,allow_start=True):
         now=time.monotonic() if now is None else now
         if not state or not state.get('open'):
             self.origin=self.preview=None
@@ -19,7 +19,7 @@ class LiveDrag:
             self.origin=self.preview=None
             self.released_at=None
             start=press_point or point
-            if state['x'] <= start[0] < state['x']+112 and state['y'] <= start[1] < state['y']+121:
+            if allow_start and state['x'] <= start[0] < state['x']+112 and state['y'] <= start[1] < state['y']+121:
                 self.origin=dict(state)
                 self.pointer=start
         if down and self.origin:

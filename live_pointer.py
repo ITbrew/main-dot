@@ -6,6 +6,7 @@ import threading
 class PressPoint:
     def __init__(self):
         self.point=None
+        self.owner_pid=None
         self.thread_id=None
         self.thread=threading.Thread(target=self.run,daemon=True)
         self.thread.start()
@@ -19,10 +20,17 @@ class PressPoint:
         u.CallNextHookEx.argtypes=[wt.HANDLE,ctypes.c_int,wt.WPARAM,wt.LPARAM]
         u.CallNextHookEx.restype=ctypes.c_ssize_t
         u.UnhookWindowsHookEx.argtypes=[wt.HANDLE]
+        u.WindowFromPoint.argtypes=[wt.POINT]
+        u.WindowFromPoint.restype=wt.HWND
+        u.GetWindowThreadProcessId.argtypes=[wt.HWND,ctypes.POINTER(wt.DWORD)]
         @callback_type
         def callback(code,message,data):
             if code>=0 and message==0x201:
                 p=ctypes.cast(data,ctypes.POINTER(wt.POINT)).contents
+                pid=wt.DWORD()
+                handle=u.WindowFromPoint(p)
+                u.GetWindowThreadProcessId(handle,ctypes.byref(pid))
+                self.owner_pid=pid.value or None
                 self.point=(p.x,p.y)
             return u.CallNextHookEx(None,code,message,data)
         self.thread_id=k.GetCurrentThreadId()
