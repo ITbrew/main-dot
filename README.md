@@ -16,6 +16,8 @@ A compact desktop chat that keeps your main Codex conversation within reach, wit
 - Requests Codex background startup through its native wake-chat link before opening the companion.
 - Accepts pasted screenshots, image files, and screenshot-tool paths, with small attachment previews.
 - Hides the chat with the top-right minus button and reopens it from the message button beside the pet toolbar.
+- Matches compact native controls with a 24-pixel message button, with older joined toolbar styles available in the tools row.
+- Requires deliberate header dragging, keeps a screen-edge margin, and leaves attachment preferences unchanged on ordinary clicks.
 - Follows the pet's saved position and estimates live movement during a mouse drag.
 - Supports negative monitor coordinates, per-monitor side/height preferences, and edge-aware placement with taskbar clearance.
 - Includes an optional, on-demand external messaging bridge to a locally running Garden Claude orchestrator.

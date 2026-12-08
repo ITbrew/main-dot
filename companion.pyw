@@ -173,13 +173,31 @@ class Companion:
                          font=('Segoe UI', -13, 'bold'), cursor='fleur')
         title.pack(side='left')
         def start_drag(event):
-            self.dragging = True
+            # A focus click must not invalidate the attachment or save offsets.
+            self.dragging = False
+            self.header_press = (event.x_root, event.y_root)
             own = window_link.rectangle(window_link.root_window(root.winfo_id()))
             self.drag_offset = (event.x_root-own[0], event.y_root-own[1])
         def drag(event):
+            press = getattr(self, 'header_press', None)
+            if press is None:
+                return
+            if not self.dragging:
+                from drag_gesture import intentional_drag
+                if not intentional_drag(press, (event.x_root, event.y_root)):
+                    return
+                self.dragging = True
             dx, dy = self.drag_offset
-            self.move_to(event.x_root-dx, event.y_root-dy)
+            x, y = event.x_root-dx, event.y_root-dy
+            area = window_link.pointer_work_area((event.x_root,event.y_root))
+            if area:
+                inset = (area[0]+12,area[1]+12,area[2]-12,area[3]-12)
+                x,y = window_link.fit_position(x,y,root.winfo_width(),root.winfo_height(),inset)
+            self.move_to(x,y)
         def stop_drag(event):
+            self.header_press = None
+            if not self.dragging:
+                return
             self.sticky_attachment=None
             self.dragging = False
             self.save_position()
@@ -241,7 +259,7 @@ class Companion:
                   fg='#aaaaaa', activebackground='#181818', relief='flat', borderwidth=0,
                   cursor='hand2', padx=5, pady=0)
         self.expand.pack(side='right')
-        self.bar_mode=tk.Button(self.tools_bar,text='Bar: 2 icons' if CONFIG.get('toolbar_width',120)==80 else 'Bar: 3 icons',
+        self.bar_mode=tk.Button(self.tools_bar,text='Bar: compact' if CONFIG.get('toolbar_style','compact')=='compact' else ('Bar: 2 icons' if CONFIG.get('toolbar_width',120)==80 else 'Bar: 3 icons'),
             command=self.toggle_bar_width,bg='#181818',fg='#aaaaaa',relief='flat',bd=0,cursor='hand2')
         self.bar_mode.pack(side='left')
 
@@ -320,6 +338,7 @@ class Companion:
         self.speech_tail=SpeechTail(root)
         self.message_toggle=ChatToggle(root,self.toggle_chat)
         self.message_toggle.bar_width=CONFIG.get("toolbar_width",120)
+        self.message_toggle.compact=CONFIG.get("toolbar_style", "compact")=="compact"
         root.protocol('WM_DELETE_WINDOW', self.close)
         root.after(500, self.poll)
         root.after(200, self.show)
@@ -363,6 +382,7 @@ class Companion:
         # Completed notifications retain the third native control. Chat activity
         # is not evidence of toolbar width, so never resize from task events.
         self.message_toggle.bar_width=CONFIG.get('toolbar_width',120)
+        self.message_toggle.compact=CONFIG.get('toolbar_style','compact')=='compact'
 
     def observe_activity(self,row):
         if row.get('type')=='event_msg':
@@ -373,11 +393,18 @@ class Companion:
                 self.task_active=False
 
     def toggle_bar_width(self):
-        width=80 if self.message_toggle.bar_width==120 else 120
-        CONFIG.update(toolbar_mode='manual',toolbar_width=width)
+        compact = CONFIG.get('toolbar_style', 'compact') == 'compact'
+        if compact:
+            CONFIG.update(toolbar_style='joined', toolbar_width=80)
+        elif CONFIG.get('toolbar_width', 120) == 80:
+            CONFIG.update(toolbar_style='joined', toolbar_width=120)
+        else:
+            CONFIG.update(toolbar_style='compact')
         self.sync_bar_width()
         (BASE/'config.json').write_text(json.dumps(CONFIG,indent=2))
-        self.bar_mode.configure(text='Bar: 2 icons' if width==80 else 'Bar: 3 icons')
+        label = 'Bar: compact' if self.message_toggle.compact else (
+            'Bar: 2 icons' if self.message_toggle.bar_width == 80 else 'Bar: 3 icons')
+        self.bar_mode.configure(text=label)
         self.message_toggle.update_position(self.pet_tracker.read())
 
     def toggle_chat(self):

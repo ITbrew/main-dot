@@ -14,9 +14,11 @@ class ChatToggle:
         self.active=True
         self.chat_center_x=None
         self.bar_width=120
+        self.compact=False
+        self.drawn_compact=None
         self.last_raise=0
         self.window=tk.Toplevel(root)
-        self.window.title('Dot - Message toggle')
+        self.window.title('Dot — Message toggle')
         self.window.overrideredirect(True)
         self.window.configure(bg='#010101')
         self.window.attributes('-transparentcolor','#010101')
@@ -34,6 +36,11 @@ class ChatToggle:
         self.tip=None
 
     def click(self,event):
+        if self.compact:
+            if (event.x-12)**2+(event.y-12)**2 <= 12**2:
+                self.command()
+                return 'break'
+            return
         # The 20px joining strip is decoration, not another message target.
         # Keep clicks there from unexpectedly hiding/showing the chat.
         start=0 if self.on_left else 20
@@ -43,7 +50,28 @@ class ChatToggle:
 
     def draw(self,on_left):
         self.on_left=on_left
+        self.drawn_compact=self.compact
         self.canvas.delete('all')
+        if self.compact:
+            self.window.geometry('24x24')
+            self.canvas.configure(width=24,height=24)
+            self.canvas.create_oval(1,1,23,23,fill=TOOLBAR_BLACK,
+                                    outline='#444444',width=1,tags='hover')
+            self.icon_images={}
+            mask=Image.new('L',(96,96),0)
+            draw=ImageDraw.Draw(mask)
+            draw.rounded_rectangle((20,24,76,64),radius=9,outline=255,width=5)
+            draw.line((31,64,31,78,45,64),fill=255,width=5)
+            draw.line((32,38,64,38),fill=255,width=4)
+            draw.line((32,49,58,49),fill=255,width=4)
+            icon=Image.new('RGBA',(96,96),'#ededed')
+            icon.putalpha(mask)
+            photo=ImageTk.PhotoImage(icon.resize((24,24),Image.Resampling.LANCZOS))
+            self.icon_images={'normal':photo,'hover':photo}
+            self.canvas.create_image(12,12,image=photo,tags='icon')
+            return
+        self.window.geometry('60x40')
+        self.canvas.configure(width=60,height=40)
         # Fill the space OUTSIDE the native circular end, never its controls.
         # Native bar: 120 x 40, 20px radius, 4px layout gap plus 1px visible-surface inset below the 121px mascot.
         # Paint over the native end-cap shading above/below its icon and
@@ -111,12 +139,17 @@ class ChatToggle:
         # Default pet is 112x121; its native controls sit centered below it.
         pet_center=state['x']+56
         on_left=self.chat_center_x is not None and self.chat_center_x < pet_center
-        if on_left != self.on_left:
+        if on_left != self.on_left or self.drawn_compact != self.compact:
             self.draw(on_left)
         button_x=pet_center-self.bar_width//2-40 if on_left else pet_center+self.bar_width//2-20
+        if self.compact:
+            # Native compact controls are two 24px circles with an 8px gap.
+            # Match their row instead of painting a join onto a nonexistent bar.
+            button_x=pet_center-60 if on_left else pet_center+36
         x,y=(button_x,state['y']+126)
         if clamp:
-            x,y=window_link.fit_position(x,y,60,40,state['area'])
+            width,height=(24,24) if self.compact else (60,40)
+            x,y=window_link.fit_position(x,y,width,height,state.get('work_area',state['area']))
         if self.window.state()=='withdrawn':
             self.window.deiconify()
             self.window.update_idletasks()

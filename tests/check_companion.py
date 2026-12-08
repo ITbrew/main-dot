@@ -66,6 +66,7 @@ with tempfile.TemporaryDirectory() as tmp:
     app.message_toggle.update_position(app.pet_tracker.read())
     toggle_rect=m['window_link'].rectangle(m['window_link'].root_window(app.message_toggle.window.winfo_id()))
     assert toggle_rect[1]==pet_data['y']+121+4+1, toggle_rect
+    app.message_toggle.compact=False
     # End cap fills exactly the exterior of the native 20px-radius end.
     import math
     for on_left in (True,False):
