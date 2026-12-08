@@ -180,6 +180,7 @@ class Companion:
             dx, dy = self.drag_offset
             self.move_to(event.x_root-dx, event.y_root-dy)
         def stop_drag(event):
+            self.sticky_attachment=None
             self.dragging = False
             self.save_position()
             if self.linked:
@@ -323,9 +324,27 @@ class Companion:
         root.after(500, self.poll)
         root.after(200, self.show)
         root.after(350, self.restore_link)
+        self.last_open_request=None
+        root.after(250,self.poll_open_request)
         root.after(100, self.follow_pet)
         root.bind('<FocusIn>',lambda event: root.after_idle(self.enforce_position),add='+')
         self.entry.focus_set()
+
+    def poll_open_request(self):
+        if self.closed:
+            return
+        try:
+            token=(BASE/'open-chat.request').read_text(encoding='ascii')
+            if token and token!=self.last_open_request:
+                self.last_open_request=token
+                if self.root.state()=='withdrawn':
+                    self.toggle_chat()
+                else:
+                    self.root.lift()
+                    self.entry.focus_set()
+        except OSError:
+            pass
+        self.root.after(250,self.poll_open_request)
 
     def show(self):
         self.root.deiconify()
@@ -441,6 +460,7 @@ class Companion:
         state=self.pet_tracker.read(force=True)
         if not state or not state['open']:
             return False
+        self.sticky_attachment=None
         self.linked=saved or {'kind':'pet-position'}
         self.linked.pop('dx',None)
         self.linked.pop('dy',None)
@@ -463,7 +483,10 @@ class Companion:
         if usable:
             state={**state,'work_area':usable}
         offset=saved_offset(state,self.linked,self.root.winfo_height())
-        pos=pet_placement(state,(self.root.winfo_width(),self.root.winfo_height()),offset)
+        from pet_position import sticky_placement
+        pos,self.sticky_attachment=sticky_placement(state,
+            (self.root.winfo_width(),self.root.winfo_height()),offset,
+            getattr(self,'sticky_attachment',None))
         self.move_to(*pos)
         side='right' if pos[0]+self.root.winfo_width()/2 < state['x']+56 else 'left'
         tip_y=state['y']+60-pos[1]
@@ -811,6 +834,13 @@ class Companion:
                    'time': time.monotonic(), 'received': False,
                    'timestamp':datetime.now().astimezone().isoformat()}
         self.pending.append(pending)
+        # Clear at submission, not after the CLI eventually acknowledges it.
+        # Keep the submitted draft in pending so a failure cannot lose it.
+        self.entry.delete('1.0', 'end')
+        self.attachments = []
+        self.refresh_attachments()
+        (BASE / 'draft.txt').write_text('', encoding='utf-8')
+        self.entry.focus_set()
         self.status.set('Sending to this chat…')
         def work():
             try:
@@ -833,16 +863,26 @@ class Companion:
                         display += '\n[Image attached]'
                     detail['record']=self.append('You',display,detail.get('timestamp'))
                     detail['shown'] = True
-                if self.entry.get('1.0', 'end-1c').strip() == detail['draft']:
-                    self.entry.delete('1.0', 'end')
-                self.attachments = [p for p in self.attachments if p not in detail['attachments']]
-                self.refresh_attachments()
+                # The composer now belongs to the next message. Never clear it
+                # here, even when the user typed the same text again.
                 self.waiting = not detail['received']
                 self.status.set('Received · working…' if detail['received'] else 'Sent · waiting for receipt…')
             else:
                 if detail in self.pending:
                     self.pending.remove(detail)
-                self.status.set('Send failed · your text is still here')
+                recovery = BASE / 'failed-drafts.jsonl'
+                with recovery.open('a', encoding='utf-8') as saved:
+                    saved.write(json.dumps({'text': detail['draft'],
+                        'attachments': detail['attachments'],
+                        'timestamp': detail['timestamp']}) + '\n')
+                if not self.entry.get('1.0', 'end-1c').strip() and not self.attachments:
+                    self.entry.insert('1.0', detail['draft'])
+                    self.attachments = list(detail['attachments'])
+                    self.refresh_attachments()
+                    self.status.set('Send failed · draft restored')
+                else:
+                    self.status.set('Send failed · saved in failed-drafts.jsonl')
+                    self.append('Not sent', detail['draft'] or '[Image attached]')
                 self.append('Connection', text)
         try:
             path = Path(CONFIG['rollout'])
@@ -915,5 +955,15 @@ if __name__ == '__main__':
         messagebox.showerror('Main Dot setup',str(exc)+'\n\nRun Set up Main Dot.cmd first.')
         root.destroy()
         raise SystemExit(1)
+    from codex_startup import wake_desktop
+    from single_instance import acquire_or_request
+    try:
+        wake_desktop(CONFIG)
+    except (OSError, ValueError, KeyError):
+        with (BASE / 'companion-errors.log').open('a', encoding='utf-8') as log:
+            traceback.print_exc(file=log)
+    if not acquire_or_request(BASE):
+        root.destroy()
+        raise SystemExit(0)
     Companion(root)
     root.mainloop()

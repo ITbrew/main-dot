@@ -140,3 +140,24 @@ def saved_offset(state,link,height=300):
             reference=300
         return (value[0],value[1]-(height-reference))
     return None
+
+
+def sticky_placement(state,size,offset,previous=None):
+    """Reuse the relative attachment until it would clip or overlap controls."""
+    area=state.get('work_area',state['area'])
+    key=(tuple(state['area']),tuple(area),tuple(size),None if offset is None else tuple(offset))
+    pos=None
+    if previous and previous['key']==key:
+        dx,dy=previous['relative']
+        candidate=(state['x']+dx,state['y']+dy)
+        x,y=candidate
+        width,height=size
+        l,t,r,b=chat_shell(candidate,size,state['x']+56)
+        inside=area[0]+12<=x<=area[2]-width-12 and area[1]+12<=y<=area[3]-height-12
+        clear=all(r+8<=ol or l>=orr+8 or b+8<=ot or t>=ob+8
+                  for ol,ot,orr,ob in placement_obstacles(state))
+        if inside and clear:
+            pos=candidate
+    if pos is None:
+        pos=placement(state,size,offset)
+    return pos,dict(key=key,relative=(pos[0]-state['x'],pos[1]-state['y']))

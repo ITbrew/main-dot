@@ -223,3 +223,21 @@ def enable_per_monitor_dpi():
         return bool(u.SetProcessDpiAwarenessContext(wt.HANDLE(-4)))
     except AttributeError:
         return False
+
+
+def decorative_window(handle):
+    """Make only our noninteractive decoration windows ignore mouse/focus."""
+    import os
+    if identity(handle)!=os.getpid():
+        raise ValueError('Decoration styles may only be applied to our own windows')
+    get_style=u.GetWindowLongPtrW
+    set_style=u.SetWindowLongPtrW
+    get_style.argtypes=[wt.HWND,ctypes.c_int]
+    get_style.restype=ctypes.c_ssize_t
+    set_style.argtypes=[wt.HWND,ctypes.c_int,ctypes.c_ssize_t]
+    set_style.restype=ctypes.c_ssize_t
+    style=get_style(handle,-20)
+    set_style(handle,-20,style|0x08000000|0x20|0x80000)
+    if not style&0x80000:
+        u.SetLayeredWindowAttributes.argtypes=[wt.HWND,wt.DWORD,ctypes.c_ubyte,wt.DWORD]
+        u.SetLayeredWindowAttributes(handle,0,255,2)

@@ -11,7 +11,9 @@ A compact desktop chat that keeps your main Codex conversation within reach, wit
 - Keeps one existing chat available in a compact, always-on-top window.
 - Displays left/right text-message bubbles with a Dot sender label, local-time timestamps, and automatic scrolling. Older messages include their date; entries without a recorded timestamp are left unlabeled.
 - Saves your draft and attached images between launches.
-- Sends with Enter; Shift+Enter adds a line.
+- Sends with Enter and clears the composer immediately; Shift+Enter adds a line. Failed sends restore an empty composer or save a separate recovery draft without overwriting your next message.
+- Reopening the shortcut brings back the existing companion instead of launching a duplicate.
+- Requests Codex background startup through its native wake-chat link before opening the companion.
 - Accepts pasted screenshots, image files, and screenshot-tool paths, with small attachment previews.
 - Hides the chat with the top-right minus button and reopens it from the message button beside the pet toolbar.
 - Follows the pet's saved position and estimates live movement during a mouse drag.
@@ -74,14 +76,15 @@ Image paths become local copied attachments. Captions remain in the input. A pat
 - Live following estimates movement from the pointer and recalculates the expected activity direction during dragging. It is not a native parent/child attachment and can lag or settle on release. A mouse press inside the estimated pet rectangle can be mistaken for a pet drag if another window covers that spot.
 - The app does not handle Codex approval prompts or model selection. Use Codex for those.
 - Chat output is plain text, not a full Markdown renderer. Large logs are loaded in memory at startup.
-- Run one instance per local data folder. Multiple instances sharing a folder can overwrite drafts and positions.
+- One companion runs per local data folder. Repeated launches reopen that instance.
+- Background startup uses the private `codex://threads/wake/<chat-id>` route. It is best-effort: cold-start pet visibility and readiness have not been verified, and you may still need to open Codex manually. It does not submit a new message.
 - The app is a working prototype, not a signed installer or a promise of pixel-perfect multi-monitor behavior.
 
 ## Privacy and local storage
 
 The public repository contains source code, synthetic tests, and documentation only. It contains no chat logs, real configuration, screenshots, credentials, or pet assets.
 
-Main Dot locally stores drafts, copied images, attachment lists, window positions, and diagnostic/error files in its private data folder. These are not encrypted. The app reads only two named pet-position settings from the native state database, plus the conversation log you select. The live drag helper records only the latest mouse-down coordinate in memory. It does not record keyboard input or mouse history.
+Main Dot locally stores drafts, failed-send recovery records (`failed-drafts.jsonl`), copied images, attachment lists, window positions, and diagnostic/error files in its private data folder. These are not encrypted. The app reads only two named pet-position settings from the native state database, plus the conversation log you select. The live drag helper records only the latest mouse-down coordinate in memory. It does not record keyboard input or mouse history.
 
 Sending a message or screenshot passes it to your configured Codex chat. Codex then processes it according to your account and service settings. Main Dot adds no analytics or independent upload service.
 

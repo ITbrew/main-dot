@@ -26,3 +26,6 @@ build/
 node_modules/
 .DS_Store
 Thumbs.db
+
+open-chat.request
+reload-chat.request

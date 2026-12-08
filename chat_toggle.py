@@ -28,10 +28,18 @@ class ChatToggle:
         self.canvas.pack()
         self.on_left = None
         self.draw(False)
-        self.canvas.bind('<Button-1>',lambda event:self.command())
+        self.canvas.bind('<Button-1>',self.click)
         self.canvas.bind('<Enter>',self.enter)
         self.canvas.bind('<Leave>',self.leave)
         self.tip=None
+
+    def click(self,event):
+        # The 20px joining strip is decoration, not another message target.
+        # Keep clicks there from unexpectedly hiding/showing the chat.
+        start=0 if self.on_left else 20
+        if start<=event.x<start+40 and 0<=event.y<40:
+            self.command()
+            return 'break'
 
     def draw(self,on_left):
         self.on_left=on_left
@@ -74,11 +82,15 @@ class ChatToggle:
         self.canvas.itemconfigure('icon',image=self.icon_images['hover'])
         if self.tip is None:
             self.tip=tk.Toplevel(self.window)
+            self.tip.withdraw()
             self.tip.overrideredirect(True)
             self.tip.attributes('-topmost',True)
             tk.Label(self.tip,text='Hide chat' if self.active else 'Show chat',
                      bg=TOOLBAR_BLACK,fg='#ededed',font=('Segoe UI',-12),padx=7,pady=3).pack()
             self.tip.geometry(f'+{self.window.winfo_x()-10}+{self.window.winfo_y()-30}')
+            self.tip.update_idletasks()
+            window_link.decorative_window(window_link.root_window(self.tip.winfo_id()))
+            self.tip.deiconify()
 
     def leave(self,event=None):
         self.canvas.itemconfigure('hover',fill=TOOLBAR_BLACK)

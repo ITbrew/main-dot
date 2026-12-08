@@ -54,9 +54,11 @@ class SpeechTail:
         self.canvas.delete('all')
         self.canvas.create_polygon(*[v for x,y in points for v in (x-l,y-t)],
                                    fill='#181818',outline='#3b3b3b',width=1)
-        self.window.deiconify()
         self.window.update_idletasks()
         handle=window_link.root_window(self.window.winfo_id())
+        window_link.decorative_window(handle)
+        if self.window.state()=='withdrawn':
+            self.window.deiconify()
         window_link.move_companion(handle,l,t)
         self.signature=points
 
