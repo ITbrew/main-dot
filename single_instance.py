@@ -24,3 +24,13 @@ def acquire_or_request(folder):
         return False
     _handle=handle
     return True
+
+
+def release():
+    """Release ownership before a deliberate companion restart."""
+    global _handle
+    if _handle is not None:
+        kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+        kernel.CloseHandle.argtypes=[wintypes.HANDLE]
+        kernel.CloseHandle(_handle)
+        _handle=None

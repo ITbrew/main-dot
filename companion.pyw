@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import queue
 import subprocess
+import sys
 import threading
 import time
 import re
@@ -102,6 +103,7 @@ class Companion:
         self.waiting = False
         self.task_active = False
         self.closed = False
+        self.restart_requested = False
         self.pending = []
         self.attachments = []
         self.last_reply = ''
@@ -227,6 +229,15 @@ class Companion:
                   activeforeground='#ededed', font=('Segoe UI',-16),
                   relief='flat', borderwidth=0, cursor='hand2', padx=5, pady=0)
         self.hide_button.pack(side='right')
+        self.ui_menu = tk.Menu(root, tearoff=False, bg='#181818', fg='#ededed',
+                               activebackground='#333333', activeforeground='#ffffff')
+        self.ui_menu.add_command(label='Restart UI', command=self.restart_ui)
+        self.ui_menu.add_command(label='Quit Dot chat', command=self.quit_ui)
+        self.menu_button = tk.Button(header, text='⋯', command=self.show_ui_menu,
+            bg='#181818', fg='#aaaaaa', activebackground='#181818',
+            activeforeground='#ededed', font=('Segoe UI',-16), relief='flat',
+            borderwidth=0, cursor='hand2', padx=5, pady=0)
+        self.menu_button.pack(side='right')
         for widget in (header,title):
             widget.bind('<Button-3>',lambda event:self.toggle_tools())
         self.follow_badge = tk.Button(header, text='Attach to pet', command=self.pick_pet,
@@ -962,6 +973,26 @@ class Companion:
             self.status.set('Waiting for the local chat log…')
         self.root.after(1000, self.poll)
 
+    def show_ui_menu(self):
+        try:
+            self.ui_menu.tk_popup(self.menu_button.winfo_rootx(),
+                                  self.menu_button.winfo_rooty()+self.menu_button.winfo_height())
+        finally:
+            self.ui_menu.grab_release()
+
+    def restart_ui(self):
+        if self.sending:
+            self.status.set('Finishing your send · restart when it completes')
+            return
+        self.restart_requested = True
+        self.close()
+
+    def quit_ui(self):
+        if self.sending:
+            self.status.set('Finishing your send · quit when it completes')
+            return
+        self.close()
+
     def close(self):
         self.closed = True
         self.press_point.close()
@@ -992,5 +1023,11 @@ if __name__ == '__main__':
     if not acquire_or_request(BASE):
         root.destroy()
         raise SystemExit(0)
-    Companion(root)
+    companion = Companion(root)
     root.mainloop()
+    if companion.restart_requested:
+        from single_instance import release
+        release()
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve())],
+                         cwd=str(Path(__file__).resolve().parent),
+                         creationflags=subprocess.CREATE_NO_WINDOW)
